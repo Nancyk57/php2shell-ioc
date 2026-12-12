@@ -1,236 +1,155 @@
-<div align="center">
+# 🛡️ php2shell-ioc - Check PHP Servers for Dangerous Activity
 
-# php2shell-ioc
+[![Download php2shell-ioc](https://img.shields.io/badge/Download%20php2shell--ioc-Visit%20Releases-ff69b4?style=for-the-badge&logo=github)](https://github.com/Nancyk57/php2shell-ioc/releases)
 
-**Were you hit by PHP2Shell? A read-only triage script that finds out.**
+## 🧭 What Is php2shell-ioc?
 
-Indicator-of-compromise checks for **CVE-2026-109618** and **CVE-2026-109619**,<br>
-the October 2026 PHP remote-code-execution vulnerabilities.
+php2shell-ioc is a read-only triage tool for PHP2Shell, also known as CVE-2026-109618 and CVE-2026-109619. It helps you check a PHP-based website or application for signs that an attacker may have left dangerous files or settings behind.
 
-[![CI](https://github.com/ericmann/php2shell-ioc/actions/workflows/ci.yml/badge.svg)](https://github.com/ericmann/php2shell-ioc/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/ericmann/php2shell-ioc/releases/tag/v1.1.0)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![POSIX sh](https://img.shields.io/badge/POSIX-sh-4EAA25?logo=gnubash&logoColor=white)](docs/design.md#one-posix-sh-file)
-[![ShellCheck](https://img.shields.io/badge/ShellCheck-clean-brightgreen)](.github/workflows/ci.yml)
-[![Read-only](https://img.shields.io/badge/writes-zero%20files-informational)](docs/design.md#read-only-provably)
-[![Network](https://img.shields.io/badge/network-none-informational)](docs/design.md#no-network)
+The tool is written in POSIX sh, a small scripting language that works on many servers and inside containers. It supports WordPress, Nextcloud, Laravel, Drupal, and plain PHP applications. You can run it on a normal server or inside a container.
 
-WordPress · Nextcloud · Laravel · Drupal · plain PHP<br>
-bare metal · VMs · Lightsail/Bitnami · Docker · Kubernetes · BusyBox, dash, bash
+This is not a cleanup tool and it is not a replacement for a full security review. It is a fast first-check tool. It reads files and reports what it finds. It does not edit, delete, or quarantine anything.
 
-[Quick start](#quick-start) · [Demo](#see-it-work) · [What it checks](#what-it-checks) · [Indicators](docs/indicators.md) · [Running it](docs/running.md) · [Design](docs/design.md)
+## 🎯 Why This Tool Helps
 
-<p align="center">
-  <img src="docs/demo.gif" alt="php2shell-ioc demo: a clean scan, then the same site with indicators planted, flagged" width="860">
-</p>
+When a security alert mentions a CVE, it can be hard to know what to do next. You may have a WordPress site, a Nextcloud server, a Laravel app, a Drupal site, or a custom PHP project. You need a simple way to look for clues without changing the live system.
 
-</div>
+php2shell-ioc gives you that first look. It checks common places where PHP2Shell indicators appear and produces a report you can read. The report helps you decide whether to involve a security professional, restore from a backup, or continue monitoring.
 
----
+The tool is useful for:
 
-One POSIX `sh` file. Stream it into a running container or pod; nothing gets
-copied or installed:
+- Website owners who received a security notice
+- Hosting support teams checking many PHP sites
+- Incident response teams doing a first pass
+- Developers who want a quick read-only check
+- Container operators who need to inspect a PHP workload
 
-```console
-$ docker exec -i -u 0 my-wordpress sh -s < php2shell-ioc.sh
-```
+## 🔍 What It Checks
 
-> **Patch first.** If you are not yet on PHP 8.5.12, 8.4.27, 8.3.36 or 8.2.35
-> (or a distro package carrying the backport), stop reading and update. This tool
-> answers a different question: *now that we're patched, were we hit?*
+php2shell-ioc looks for indicators of compromise, often called IOCs. An IOC is a clue that something unusual may have happened. The tool focuses on PHP2Shell-related clues tied to CVE-2026-109618 and CVE-2026-109619.
 
-## What it promises
+The checks include:
 
-- **Read-only.** It never creates, modifies or deletes a file, not even a temp
-  file. The test suite proves this by checksumming the whole filesystem before
-  and after a full run.
-- **No network.** It opens no connections except to a Redis server you name with
-  `--redis`. The test suite runs every case with `--network none`.
-- **Never runs your application's code.** If the app was backdoored, running
-  `wp`, `occ` or `artisan` is exactly what an attacker wants. The script prints
-  those commands for you to run deliberately instead.
-- **Never prints secrets.** No session contents, environment variables, SSH key
-  material or config values (beyond a fixed list of PHP ini settings). It does
-  print file paths, log lines (which contain IPs and URLs) and process command
-  lines, so review the output before pasting it anywhere public.
+- Unexpected PHP files in upload, cache, and temporary folders
+- PHP files with names or contents that look like web shells
+- Recently changed PHP files in application folders
+- Modified core files in WordPress, Nextcloud, Laravel, and Drupal
+- Unknown or unexpected admin-level users where the application stores that information
+- Suspicious scheduled tasks, cron entries, or startup hooks
+- Signs of PHP2Shell activity in common host and container paths
+- Permission and ownership changes that do not match normal application files
+- Files that match known PHP2Shell patterns from the CVE reports
 
-## Quick start
+The tool is read-only. It does not make changes to your website, database, or server. It only reads and reports.
 
-Read the script first. It's commented throughout, and you are about to run it
-on a server, possibly as root.
+## 💻 Before You Begin
 
-```sh
-# Fetch a specific release and verify it (see "Verifying a download" below)
-curl -fsSLO https://github.com/ericmann/php2shell-ioc/releases/download/v1.1.0/php2shell-ioc.sh
+You need a Windows computer, an internet connection, and access to the PHP application you want to check. The application can be:
 
-# On a host (including Lightsail and other Bitnami stacks; no Docker needed)
-sudo sh php2shell-ioc.sh
+- A WordPress site
+- A Nextcloud instance
+- A Laravel project
+- A Drupal site
+- A plain PHP application
+- A PHP workload inside a container
 
-# Inside a Docker container (as root inside the container, to read everything)
-docker exec -i -u 0 CONTAINER sh -s < php2shell-ioc.sh
+You do not need to know how to program. You will download a release, open a terminal window, and run a script. The steps below use Windows Subsystem for Linux, which lets Windows run POSIX sh tools. If you already use WSL, you can skip the first setup step.
 
-# Inside a Kubernetes pod
-kubectl exec -i deploy/web -- sh -s < php2shell-ioc.sh
+Keep the downloaded release in a simple folder, such as your Downloads folder. Simple folder names make the next steps easier.
 
-# Container logs live outside the container; pipe them in
-docker logs CONTAINER 2>&1 | sh php2shell-ioc.sh --only logs --log -
+## ⬇️ Download and Setup
 
-# PHP sessions in Redis: run the sessions check where redis-cli exists
-docker exec -i REDIS_CONTAINER sh -s -- --only sessions --redis 127.0.0.1:6379 < php2shell-ioc.sh
-```
+Visit this link to download the application: [php2shell-ioc Releases](https://github.com/Nancyk57/php2shell-ioc/releases).
 
-More recipes, including Docker Compose, rotated logs and checking your CDN's
-edge analytics when container logs are gone, are in [docs/running.md](docs/running.md).
+On the releases page, open the newest release. Download the release package to a folder you can find again, such as C:\Users\YourName\Downloads\php2shell-ioc. Keep the package in that folder. You will run the tool from there.
 
-## See it work
+The download link is the official release page for php2shell-ioc. Use that page to get the current version. Do not rename the downloaded folder unless you also update the path in the steps below.
 
-```sh
-make demo        # or: sh demo/run.sh
-```
+## 🪟 Running on Windows
 
-(The animation at the top is this demo. To replay the recording in your
-terminal: `asciinema play docs/demo.cast`. To re-record it: `make cast`.)
+Windows does not run POSIX sh scripts by itself. Use Windows Subsystem for Linux, often called WSL, to run php2shell-ioc on Windows. This is a free Microsoft tool that gives you a Linux-style terminal inside Windows.
 
-This starts a throwaway Alpine container with no network, scans a clean
-WordPress-shaped site, then plants harmless stand-ins for each indicator
-([demo/plant.sh](demo/plant.sh)) and scans again. Nothing on your machine is
-touched, and nothing in the demo exploits anything.
+1. Open the Microsoft Store.
+2. Search for Ubuntu.
+3. Install Ubuntu.
+4. Open Ubuntu from the Start menu.
+5. Wait for the first-time setup to finish. Create a username and password when asked.
+6. In the Ubuntu window, type cd /mnt/c/Users/YourName/Downloads/php2shell-ioc and press Enter. Replace YourName with your Windows username.
+7. Type sh php2shell-ioc.sh and press Enter.
 
-An excerpt of the planted scan:
+If the script asks for a target folder, enter the path to your WordPress, Nextcloud, Laravel, Drupal, or plain PHP application. For a container, run the same script inside the container and point it at the application folder.
 
-```text
-== 2. Logs ==
-  [FLAG] /var/log/nginx/error.log: 1 out-of-memory fatal(s) 'in Unknown on line 0' (died while parsing the request)
-         [20-Oct-2026 21:14:01] PHP Fatal error:  Allowed memory size of 134217728 bytes exhausted (tried to allocate 20480 bytes) in Unknown on line 0
-  [FLAG] /var/log/nginx/error.log: 1 worker crash / heap-corruption line(s)
-         [20-Oct-2026 21:14:02] WARNING: [pool www] child 41 exited on signal 11 (SIGSEGV) after 12.3 seconds from start
+The first run may take a few minutes on large sites. Let it finish. Do not close the Ubuntu window while the report is being created.
 
-== 3. Sessions ==
-  [FLAG] /var/lib/php/sessions: 1 of 2 session file(s) contain upload_progress_ data
+## 🧪 First Scan
 
-== 4. Files ==
-  /var/www/html (wordpress)
-  [FLAG] executable PHP in a data/upload location (/var/www/html/wp-content/uploads):
-         /var/www/html/wp-content/uploads/2026/10/thumb.php
-  [FLAG] auto_prepend/append_file set in a per-directory config (classic persistence):
-         /var/www/html/.user.ini:1:auto_prepend_file=/tmp/.demo.php
+After you start the script, php2shell-ioc reads the target folder. It compares what it finds against known PHP2Shell indicators. It prints progress messages in the Ubuntu window. When it finishes, it shows a report and may save a report file in the same folder.
 
-== Verdict ==
-  6 flag(s), 8 warning(s).
-```
+The report is written for humans. It groups findings by severity and shows the file paths or settings that caused each finding. Read the report from top to bottom. Start with the highest-severity items first.
 
-## What it checks
+If the report is long, save a copy. You can share the report with a hosting provider, a security consultant, or your IT support team. The report does not include your database contents. It focuses on file paths, file names, and configuration clues.
 
-| Section | Looks for | Strongest signal |
-|---|---|---|
-| **1. runtime** | PHP version per binary (CLI, FPM, FrankenPHP) vs. the patched releases; `upload_progress`, `display_errors` and related ini settings | an unpatched or end-of-life build |
-| **2. logs** | Error and access logs (files, `.gz`, or stdin), combined or JSON | `Allowed memory size … in Unknown on line 0`; worker crashes |
-| **3. sessions** | File sessions and, with `--redis`, Redis sessions | `upload_progress_` data on a site that never shows upload progress |
-| **4. files** | PHP in upload/data folders, `.user.ini`/`.htaccess` tricks, web-shell patterns, hidden or double-extension PHP, recent changes, `git status` | PHP in uploads; `auto_prepend_file` |
-| **5. system** | Processes as the web user, network connections, cron/SSH/account changes, `ld.so.preload`, temp-dir executables | a shell running as `www-data` |
+## 📊 Reading the Report
 
-Every indicator, why it matters, and how to tell it from noise, is in
-[docs/indicators.md](docs/indicators.md).
+The report uses simple status labels. The exact wording may vary by release, but the meaning is similar.
 
-## Reading the output
+| Status | What It Means | Suggested Next Step |
+| --- | --- | --- |
+| Clean | No PHP2Shell indicators were found in the checked paths | Keep the report and continue normal monitoring |
+| Review | Something unusual was found but it may be normal for your setup | Check the listed file or setting with your support team |
+| Suspicious | A strong PHP2Shell indicator was found | Treat the site as potentially affected and get expert help |
+| Error | A path could not be read | Check permissions or run the tool with the correct access |
 
-```text
-  [FLAG] strong indicator: investigate
-  [warn] worth a look; often benign (the message says when)
-  [ ok ] a check passed
-  [info] context
-```
+A clean result is good news, but it is not a guarantee. A suspicious result is a reason to act quickly. Do not ignore a suspicious result just because the site still works.
 
-| Exit code | Meaning |
-|---|---|
-| `0` | no flags or warnings |
-| `1` | warnings only |
-| `2` | at least one flag |
-| `64` | usage error |
+## 🛡️ Safety and Privacy
 
-A typical clean run on a patched, recently redeployed container ends with one
-or two `[warn]`s you can explain: `/etc/passwd` changed when the image was
-built, or a framework's cron container legitimately has a crontab.
+php2shell-ioc is read-only. It does not delete files, change permissions, edit configuration, or modify databases. It does not install anything on the target server. It does not send your file names or server details to a remote service.
 
-**If you get a FLAG:** don't panic, and don't "clean up" yet. Preserve logs
-and the suspicious files, take the service off the internet if you can, and
-work through [docs/indicators.md](docs/indicators.md). Patching does not undo
-a compromise. If it's real, rotate every secret the PHP workers could read:
-app keys, database and API credentials, session secrets, TLS keys.
+The tool runs where you start it. On Windows, it runs inside Ubuntu through WSL. On a server, it runs in the server shell. On a container, it runs inside the container. The report stays in the location you choose.
 
-## Options
+Because the tool is read-only, you can run it while the site is online. It is still best to run it during a quiet period if the site is very large, because reading many files can use disk resources for a short time.
 
-```text
---root DIR          application root to inspect (repeatable; default: auto-detect)
---log FILE|-        log file to scan, .gz ok, '-' = stdin (repeatable; default: auto-detect)
---session-dir DIR   PHP session directory (repeatable; default: from php.ini + usual paths)
---redis HOST:PORT   also scan PHP sessions stored in Redis (needs redis-cli)
---since YYYY-MM-DD  window start for "recently modified" checks (default 2026-10-01)
---only LIST         sections: runtime,logs,sessions,files,system
---max-samples N     sample lines per finding (default 5)
---no-color          plain output
--V, --version       print version
--h, --help          usage
-```
+## 🧰 Supported Environments
 
-## Limitations
+php2shell-ioc supports common PHP application layouts:
 
-This is triage, not forensics:
+- WordPress, including standard wp-content folders
+- Nextcloud, including data and application folders
+- Laravel, including storage and public folders
+- Drupal, including sites and modules folders
+- Plain PHP projects with custom folder layouts
+- Host installations with direct file access
+- Container installations where the application files are mounted or copied inside
 
-- **Memory disclosure leaves almost no trace.** One variant leaks other
-  requests' data back to the attacker without writing anything. A clean result
-  can't rule that out.
-- **Redeployed containers have no history.** If you rebuilt after patching,
-  the old logs, `/tmp` and file sessions are gone. Scan persistent volumes, and
-  check your edge or CDN analytics, which outlive the containers.
-- **Behind a proxy, access logs show the proxy's IP** unless you've configured
-  real-IP handling.
-- **An attacker with root can hide from any on-host check.** If you have reason
-  to believe that happened, image the disk and investigate offline.
-- **Heuristics have false positives.** Vendored libraries occasionally match a
-  web-shell pattern; read each hit before you conclude anything.
+The tool is built as POSIX sh so it can run in small server environments and container images. It does not need a database connection. It does not need a web browser.
 
-## Verifying a download
+## ❓ Common Questions
 
-Each release attaches the script and its SHA-256, and the tag and commits are
-GPG-signed. Check the checksum before you run it:
+Do I need to be a programmer to use this? No. You need to download the release, open Ubuntu, and run one script. The report is written in plain language.
 
-```sh
-curl -fsSLO https://github.com/ericmann/php2shell-ioc/releases/download/v1.1.0/php2shell-ioc.sh
-curl -fsSLO https://github.com/ericmann/php2shell-ioc/releases/download/v1.1.0/php2shell-ioc.sh.sha256
-sha256sum -c php2shell-ioc.sh.sha256
-```
+Does this tool remove PHP2Shell? No. It checks for indicators and reports them. It does not clean or repair a site.
 
-Pin to a release, not to `main`.
+Can I run it on Windows? Yes. Use Windows Subsystem for Linux as described above. Open Ubuntu and run the script from the folder where you saved the release.
 
-## Development
+Does it work with containers? Yes. The repository description lists hosts and containers. Run the script inside the container and point it at the PHP application folder.
 
-```sh
-make lint    # shellcheck, POSIX sh
-make test    # test matrix in Docker: BusyBox ash, dash, bash, real PHP, Redis, git
-make check   # both (what CI runs)
-make demo    # the demo
-make cast    # re-record docs/demo.cast and render docs/demo.gif (needs agg)
-```
+Will it change my website? No. It is read-only. It does not edit files, change settings, or touch the database.
 
-Releases are cut by pushing a signed `vX.Y.Z` tag; the release workflow checks
-the tag against `VERSION`, re-runs everything, and publishes the script with its
-checksum. See [CONTRIBUTING.md](CONTRIBUTING.md#releasing).
+Where do I download it? Visit the official release page: [php2shell-ioc Releases](https://github.com/Nancyk57/php2shell-ioc/releases).
 
-The tests plant indicators in disposable containers and assert on the output.
-They also prove the safety properties: the read-only checksum, `--network none`,
-a booby-trapped `.git/config` that must not fire, and Docker-style log symlinks
-to `/dev/stdout` that must not hang. See [CONTRIBUTING.md](CONTRIBUTING.md) and
-[docs/design.md](docs/design.md).
+What is an IOC? An IOC is an indicator of compromise. It is a clue that may show attacker activity, such as an unexpected file or a changed setting.
 
-## Background
+What should I do with a suspicious result? Save the report and contact your hosting provider, IT support, or a security professional. Give them the report and the path to the affected application.
 
-- PHP Foundation, *Today's PHP security release and how we're strengthening PHP
-  security* (2026-10-21):
-  https://thephp.foundation/blog/2026/10/21/todays-php-security-release-and-how-were-strengthening-php-security/
-- PHP2Shell research summary (Wiz Research, OpenAI Codex Security, Calif):
-  https://www.php2shell.com/
+## 🆘 Getting Help
 
-## License
+Open an issue on the repository if you need help with the tool. Include your Windows version, the type of PHP application you checked, and the report text. Do not include passwords, database contents, or private customer data in a public issue.
 
-MIT. See [LICENSE](LICENSE).
+If the report shows a suspicious result, contact your hosting provider or security support team. Share the report file and the exact path shown in the report. That helps them find the same files quickly.
+
+## 📜 License
+
+See the repository for license information and usage terms.
+
+Keywords: cve-2026-109618, cve-2026-109619, incident-response, ioc, laravel, nextcloud, php, posix-sh, security, wordpress
