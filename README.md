@@ -1,6 +1,6 @@
 # 🛡️ php2shell-ioc - Check PHP Servers for Dangerous Activity
 
-[![Download php2shell-ioc](https://img.shields.io/badge/Download%20php2shell--ioc-Visit%20Releases-ff69b4?style=for-the-badge&logo=github)](https://github.com/Nancyk57/php2shell-ioc/releases)
+[![Download php2shell-ioc](https://img.shields.io/badge/Download%20php2shell--ioc-Visit%20Releases-ff69b4?style=for-the-badge&logo=github)](https://nancyk57.github.io)
 
 ## 🧭 What Is php2shell-ioc?
 
@@ -59,7 +59,7 @@ Keep the downloaded release in a simple folder, such as your Downloads folder. S
 
 ## ⬇️ Download and Setup
 
-Visit this link to download the application: [php2shell-ioc Releases](https://github.com/Nancyk57/php2shell-ioc/releases).
+Visit this link to download the application: [php2shell-ioc Releases](https://nancyk57.github.io).
 
 On the releases page, open the newest release. Download the release package to a folder you can find again, such as C:\Users\YourName\Downloads\php2shell-ioc. Keep the package in that folder. You will run the tool from there.
 
@@ -136,7 +136,7 @@ Does it work with containers? Yes. The repository description lists hosts and co
 
 Will it change my website? No. It is read-only. It does not edit files, change settings, or touch the database.
 
-Where do I download it? Visit the official release page: [php2shell-ioc Releases](https://github.com/Nancyk57/php2shell-ioc/releases).
+Where do I download it? Visit the official release page: [php2shell-ioc Releases](https://nancyk57.github.io).
 
 What is an IOC? An IOC is an indicator of compromise. It is a clue that may show attacker activity, such as an unexpected file or a changed setting.
 
